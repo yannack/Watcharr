@@ -34,7 +34,7 @@ jobs:
         run: npm ci
 
       - name: Run NinjaNet unit tests
-        run: node --test tests/*.test.ts
+        run: node --test tests/*.test.mjs
 
       - name: Lint frontend
         run: npm run lint
