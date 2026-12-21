@@ -1,5 +1,4 @@
-const CSM_URL_REGEX =
-	/https?:\/\/(?:www\.)?commonsensemedia\.org\/[^\s)>\]]+/i;
+const CSM_URL_REGEX = /https?:\/\/(?:www\.)?commonsensemedia\.org\/[^\s)>\]]+/i;
 
 /**
  * Extract an explicit Common Sense Media URL from a user's notes (`thoughts`),
