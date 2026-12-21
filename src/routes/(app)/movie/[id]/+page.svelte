@@ -25,6 +25,7 @@
 	import PageBackdrop from "@/lib/generic/PageBackdrop.svelte";
 	import MyReview from "@/lib/content/MyReview.svelte";
 	import ViewTrailerButton from "@/lib/content/ViewTrailerButton.svelte";
+	import CommonSenseButton from "@/lib/content/CommonSenseButton.svelte";
 	import PosterImage from "@/lib/content/PosterImage.svelte";
 	import ExpandableText from "@/lib/content/ExpandableText.svelte";
 	import WatchedDeleteBtn from "@/lib/content/WatchedDeleteBtn.svelte";
@@ -158,6 +159,10 @@
 
 						<div class="btns">
 							<ViewTrailerButton videos={movie.videos} />
+							<CommonSenseButton
+								title={movie.name}
+								thoughts={movie.watched?.thoughts}
+							/>
 							{#if jellyfinUrl}
 								<a
 									class="btn"
