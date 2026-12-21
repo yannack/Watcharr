@@ -1,0 +1,139 @@
+name: Watch Upstream Watcharr Releases (Auto-Merge Patch/Minor)
+
+on:
+  schedule:
+    # Run daily at 02:30 UTC (before Flatcar's 04:00 AM ET WUD rollout window)
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  packages: write
+
+concurrency:
+  group: watch-upstream-watcharr
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      pushed: ${{ steps.publish.outputs.pushed || 'false' }}
+    steps:
+      - name: Checkout ninjanet branch
+        uses: actions/checkout@v7
+        with:
+          ref: ninjanet
+          fetch-depth: 0
+
+      - name: Check upstream tags and merge patch/minor if clean
+        id: merge
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream https://github.com/sbondCo/Watcharr.git || true
+          git fetch upstream --tags
+
+          LATEST_TAG=$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          echo "Latest stable upstream tag: ${LATEST_TAG}"
+
+          if git merge-base --is-ancestor "$LATEST_TAG" HEAD; then
+            echo "Already up to date with ${LATEST_TAG}."
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          CURRENT_TAG=$(git tag --merged HEAD -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || echo "v0.0.0")
+          CUR_MAJOR=$(echo "$CURRENT_TAG" | sed -E 's/^v([0-9]+)\..*/\1/')
+          NEW_MAJOR=$(echo "$LATEST_TAG" | sed -E 's/^v([0-9]+)\..*/\1/')
+          echo "Current merged tag: ${CURRENT_TAG} (major ${CUR_MAJOR}) -> Upstream: ${LATEST_TAG} (major ${NEW_MAJOR})"
+
+          open_issue_once() {
+            local title="$1"
+            local body="$2"
+            local existing
+            existing=$(gh issue list --state open --search "\"${title}\" in:title" --json number --jq 'length')
+            if [ "${existing:-0}" -eq 0 ]; then
+              gh issue create --title "$title" --body "$body"
+            else
+              echo "Open issue already exists for: $title"
+            fi
+          }
+
+          if [ "$NEW_MAJOR" != "$CUR_MAJOR" ]; then
+            BODY=$(printf 'Upstream `sbondCo/Watcharr` released **%s** (major bump from %s).\n\nReview upstream release notes before merging into `ninjanet`:\nhttps://github.com/sbondCo/Watcharr/releases/tag/%s' "$LATEST_TAG" "$CURRENT_TAG" "$LATEST_TAG")
+            open_issue_once "Watcharr major release ${LATEST_TAG} available" "$BODY"
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if ! git merge --no-edit "$LATEST_TAG"; then
+            CONFLICTS=$(git diff --name-only --diff-filter=U | sed 's/^/- `/' | sed 's/$/`/')
+            git merge --abort || true
+            BODY=$(printf 'Automatic merge of upstream **%s** into `ninjanet` hit conflicts in:\n\n%s\n\nRelease notes: https://github.com/sbondCo/Watcharr/releases/tag/%s' "$LATEST_TAG" "$CONFLICTS" "$LATEST_TAG")
+            open_issue_once "Watcharr ${LATEST_TAG}: merge conflict on ninjanet" "$BODY"
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "merge_succeeded=true" >> "$GITHUB_OUTPUT"
+          echo "latest_tag=${LATEST_TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node 24
+        if: steps.merge.outputs.merge_succeeded == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: "npm"
+
+      - name: Setup Go
+        if: steps.merge.outputs.merge_succeeded == 'true'
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: "server/go.mod"
+
+      - name: Validate merged tree before pushing
+        id: validate
+        if: steps.merge.outputs.merge_succeeded == 'true'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          npm ci
+          node --test tests/*.test.ts
+          npm run lint
+          npm run check
+          (cd server && go test ./...)
+
+      - name: Push merged ninjanet branch or open failure issue
+        id: publish
+        if: steps.merge.outputs.merge_succeeded == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LATEST_TAG: ${{ steps.merge.outputs.latest_tag }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.validate.outcome }}" != "success" ]; then
+            TITLE="Watcharr ${LATEST_TAG}: checks failed after auto-merge"
+            EXISTING=$(gh issue list --state open --search "\"${TITLE}\" in:title" --json number --jq 'length')
+            if [ "${EXISTING:-0}" -eq 0 ]; then
+              gh issue create --title "$TITLE" --body "Upstream **${LATEST_TAG}** merged cleanly into \`ninjanet\`, but CI validation failed. No changes were pushed.\n\nInspect run: ${RUN_URL}"
+            fi
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git push origin ninjanet
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+  build-after-sync:
+    needs: sync
+    if: needs.sync.outputs.pushed == 'true'
+    uses: ./.github/workflows/build-ninjanet.yml
+    permissions:
+      contents: read
+      packages: write
