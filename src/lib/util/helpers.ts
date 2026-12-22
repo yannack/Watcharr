@@ -10,11 +10,11 @@ import {
 export const watchedStatuses: {
 	[key in WatchedStatus]: Icon;
 } = {
-	PLANNED: "calendar",
-	WATCHING: "clock",
+	PLANNED: "bookmark",
+	WATCHING: "play",
 	FINISHED: "check",
 	HOLD: "pause",
-	DROPPED: "thumb-down",
+	DROPPED: "ban",
 };
 
 export const months = [

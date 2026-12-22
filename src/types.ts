@@ -66,7 +66,9 @@ export type Icon =
 	| "tmdb"
 	| "igdb"
 	| "openlibrary"
-	| "book";
+	| "book"
+	| "bookmark"
+	| "ban";
 
 export type Theme = "light" | "dark" | "system";
 

@@ -2,7 +2,7 @@
 	import Icon from "./Icon.svelte";
 	import type { SupportedMedia, WatchedStatus } from "../types";
 	import tooltip from "./actions/tooltip";
-	import { statusToReadable } from "./util/helpers";
+	import { statusToReadable, watchedStatuses } from "./util/helpers";
 
 	interface Props {
 		status: WatchedStatus | undefined;
@@ -27,7 +27,7 @@
 			pos: "top",
 		}}
 	>
-		<Icon i="calendar" />
+		<Icon i={watchedStatuses["PLANNED"]} />
 	</button>
 	<button
 		class={status && status !== "WATCHING" ? "not-active" : ""}
@@ -37,7 +37,7 @@
 			pos: "top",
 		}}
 	>
-		<Icon i="clock" />
+		<Icon i={watchedStatuses["WATCHING"]} />
 	</button>
 	<button
 		class={status && status !== "FINISHED" ? "not-active" : ""}
@@ -47,7 +47,7 @@
 			pos: "top",
 		}}
 	>
-		<Icon i="check" />
+		<Icon i={watchedStatuses["FINISHED"]} />
 	</button>
 	<button
 		class={status && status !== "HOLD" ? "not-active" : ""}
@@ -57,7 +57,7 @@
 			pos: "top",
 		}}
 	>
-		<Icon i="pause" />
+		<Icon i={watchedStatuses["HOLD"]} />
 	</button>
 	<button
 		class={status && status !== "DROPPED" ? "not-active" : ""}
@@ -67,7 +67,7 @@
 			pos: "top",
 		}}
 	>
-		<Icon i="thumb-down" />
+		<Icon i={watchedStatuses["DROPPED"]} />
 	</button>
 </div>
 

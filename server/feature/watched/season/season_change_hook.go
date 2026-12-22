@@ -81,10 +81,13 @@ func (s *Service) hookStatusChangedSetShowStatus(
 	var newShowStatus entity.WatchedStatus
 	var reason string
 
-	// If newSeasonStatus is WATCHING or FINISHED & the show is PLANNED or HOLD, then
-	// show status should be set to WATCHING (unless checks below change that).
+	// If newSeasonStatus is WATCHING or FINISHED & the show is PLANNED, HOLD, or FINISHED,
+	// set show status to WATCHING (unless all aired seasons are finished below).
 	if (newSeasonStatus == entity.WATCHING || newSeasonStatus == entity.FINISHED) &&
-		(showWatchedStatus == "" || showWatchedStatus == entity.PLANNED || showWatchedStatus == entity.HOLD) {
+		(showWatchedStatus == "" ||
+			showWatchedStatus == entity.PLANNED ||
+			showWatchedStatus == entity.HOLD ||
+			showWatchedStatus == entity.FINISHED) {
 		newShowStatus = entity.WATCHING
 		reason = fmt.Sprintf(
 			"Season %d was set to %s.",
@@ -93,9 +96,7 @@ func (s *Service) hookStatusChangedSetShowStatus(
 		)
 	}
 
-	// If all aired seasons are finished, the show status needs to be set to:
-	// - HOLD (if show is continuing)
-	// - FINISHED (if show is ended/cancelled)
+	// If all aired seasons are finished, set show status to FINISHED.
 	if newSeasonStatus == entity.FINISHED {
 		// NOTE: We only need to do this check if newSeasonStatus is FINISHED, since
 		// if it was anything else, not all seasons can be FINISHED.

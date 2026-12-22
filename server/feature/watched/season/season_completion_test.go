@@ -116,10 +116,10 @@ func TestShowStatusForCompletedSeasons(t *testing.T) {
 	if got, _ := showStatusForCompletedSeasons(tmdb.ShowStatusCanceled); got != entity.FINISHED {
 		t.Errorf("Canceled show = %q, want %q", got, entity.FINISHED)
 	}
-	if got, _ := showStatusForCompletedSeasons(tmdb.ShowStatusReturningSeries); got != entity.HOLD {
-		t.Errorf("Returning show = %q, want %q", got, entity.HOLD)
+	if got, _ := showStatusForCompletedSeasons(tmdb.ShowStatusReturningSeries); got != entity.FINISHED {
+		t.Errorf("Returning show = %q, want %q", got, entity.FINISHED)
 	}
-	if got, _ := showStatusForCompletedSeasons(tmdb.ShowStatusInProduction); got != entity.HOLD {
-		t.Errorf("InProduction show = %q, want %q", got, entity.HOLD)
+	if got, _ := showStatusForCompletedSeasons(tmdb.ShowStatusInProduction); got != entity.FINISHED {
+		t.Errorf("InProduction show = %q, want %q", got, entity.FINISHED)
 	}
 }

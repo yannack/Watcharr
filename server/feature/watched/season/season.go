@@ -286,7 +286,7 @@ func showStatusForCompletedSeasons(status tmdb.ShowStatus) (entity.WatchedStatus
 	if status == tmdb.ShowStatusCanceled || status == tmdb.ShowStatusEnded {
 		return entity.FINISHED, "All seasons were completed and the show is not continuing."
 	}
-	return entity.HOLD, "All aired seasons were completed and the show is continuing."
+	return entity.FINISHED, "All aired seasons were completed."
 }
 
 func (s *Service) getCompletedSeasonNumbersInShow(

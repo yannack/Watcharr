@@ -109,6 +109,42 @@
 			d="M256 48C141.31 48 48 141.31 48 256s93.31 208 208 208 208-93.31 208-208S370.69 48 256 48zm-32 272a16 16 0 01-32 0V192a16 16 0 0132 0zm96 0a16 16 0 01-32 0V192a16 16 0 0132 0z"
 		/>
 	</svg>
+{:else if i === "bookmark"}
+	<svg
+		xmlns="http://www.w3.org/2000/svg"
+		viewBox="0 0 512 512"
+		width={wh}
+		height={wh}
+		fill="currentColor"
+	>
+		<path
+			d="M400 480a16 16 0 01-10.63-4L256 357.41 122.63 476A16 16 0 0196 464V96a64.07 64.07 0 0164-64h192a64.07 64.07 0 0164 64v368a16 16 0 01-16 16z"
+		/>
+	</svg>
+{:else if i === "ban"}
+	<svg
+		xmlns="http://www.w3.org/2000/svg"
+		viewBox="0 0 512 512"
+		width={wh}
+		height={wh}
+	>
+		<circle
+			cx="256"
+			cy="256"
+			r="200"
+			fill="none"
+			stroke="currentColor"
+			stroke-miterlimit="10"
+			stroke-width="48"
+		/>
+		<path
+			fill="none"
+			stroke="currentColor"
+			stroke-miterlimit="10"
+			stroke-width="48"
+			d="M114.58 114.58l282.84 282.84"
+		/>
+	</svg>
 {:else if i === "jellyfin"}
 	<svg
 		xmlns="http://www.w3.org/2000/svg"
