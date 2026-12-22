@@ -4,7 +4,6 @@
 	import Menu, { type MenuConfig } from "@/lib/Menu.svelte";
 	import SwitchTri from "@/lib/SwitchTri.svelte";
 	import {
-		AGE_FILTER_DEFAULT,
 		AGE_FILTER_MAX,
 		AGE_FILTER_MIN,
 		isAgeTag,
@@ -17,11 +16,7 @@
 
 	let { trackEl }: Props = $props();
 
-	let draftMaxAge = $state(AGE_FILTER_DEFAULT);
-
-	$effect(() => {
-		draftMaxAge = store.activeFilters.maxAge;
-	});
+	let draftMaxAge = $derived(store.activeFilters.maxAge);
 
 	let filterableTags = $derived(
 		(store.tags ?? []).filter((t) => !isAgeTag(t.name)),
