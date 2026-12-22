@@ -1,7 +1,6 @@
 <script lang="ts">
 	import Notifications from "@/lib/Notifications.svelte";
 	import { onMount } from "svelte";
-	import { pwaInfo } from "virtual:pwa-info";
 
 	interface Props {
 		children?: import("svelte").Snippet;
@@ -20,18 +19,17 @@
 	onMount(() => {
 		window.addEventListener("resize", resetTooltipPos);
 
+		if ("serviceWorker" in navigator) {
+			navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((e) => {
+				console.warn("Service worker registration failed:", e);
+			});
+		}
+
 		return () => {
 			window.removeEventListener("resize", resetTooltipPos);
 		};
 	});
 </script>
-
-<svelte:head>
-	{#if pwaInfo?.webManifest?.linkTag}
-		<!-- eslint-disable-next-line -->
-		{@html pwaInfo.webManifest.linkTag}
-	{/if}
-</svelte:head>
 
 <div id="tooltip"></div>
 

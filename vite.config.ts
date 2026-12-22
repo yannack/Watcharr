@@ -8,6 +8,10 @@ export default defineConfig({
 	plugins: [
 		sveltekit(),
 		SvelteKitPWA({
+			registerType: "autoUpdate",
+			workbox: {
+				navigateFallbackDenylist: [/^\/api\//],
+			},
 			manifest: {
 				name: "Watcharr",
 				short_name: "Watcharr",

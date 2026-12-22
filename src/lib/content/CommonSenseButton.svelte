@@ -30,3 +30,14 @@
 		<Icon i="people" wh={15} />CSM
 	</a>
 {/if}
+
+<style lang="scss">
+	a.btn {
+		max-width: fit-content;
+		width: fit-content;
+		white-space: nowrap;
+		gap: 6px;
+		justify-content: flex-start;
+		font-size: 14px;
+	}
+</style>
