@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"strconv"
+	"time"
 
 	"github.com/sbondCo/Watcharr/activity"
 	"github.com/sbondCo/Watcharr/database/entity"
@@ -244,31 +245,79 @@ func (s *Service) RmWatchedSeason(userId uint, seasonId uint) (entity.Activity, 
 	return entity.Activity{}, errors.New("removed, but failed to add activity entry")
 }
 
-func (s *Service) getNumberOfWatchedSeasonsInShow(
+// Returns regular season numbers (> 0) that have episodes and an air date on or before today (UTC).
+func airedRegularSeasonNumbers(content tmdb.ShowDetails, today time.Time) []int {
+	todayUTC := today.UTC()
+	todayDate := time.Date(todayUTC.Year(), todayUTC.Month(), todayUTC.Day(), 0, 0, 0, 0, time.UTC)
+	aired := make([]int, 0, len(content.Seasons))
+	for _, s := range content.Seasons {
+		if s.SeasonNumber <= 0 || s.EpisodeCount <= 0 || s.AirDate == "" {
+			continue
+		}
+		airDate, err := time.Parse("2006-01-02", s.AirDate)
+		if err != nil || airDate.After(todayDate) {
+			continue
+		}
+		aired = append(aired, s.SeasonNumber)
+	}
+	return aired
+}
+
+// Returns true when at least one regular season has aired and every aired regular season is completed.
+func allAiredSeasonsCompleted(
+	content tmdb.ShowDetails,
+	completedSeasons map[int]bool,
+	today time.Time,
+) bool {
+	aired := airedRegularSeasonNumbers(content, today)
+	if len(aired) == 0 {
+		return false
+	}
+	for _, seasonNum := range aired {
+		if !completedSeasons[seasonNum] {
+			return false
+		}
+	}
+	return true
+}
+
+// Determines target show status when all aired seasons have been completed.
+func showStatusForCompletedSeasons(status tmdb.ShowStatus) (entity.WatchedStatus, string) {
+	if status == tmdb.ShowStatusCanceled || status == tmdb.ShowStatusEnded {
+		return entity.FINISHED, "All seasons were completed and the show is not continuing."
+	}
+	return entity.HOLD, "All aired seasons were completed and the show is continuing."
+}
+
+func (s *Service) getCompletedSeasonNumbersInShow(
 	userID uint,
 	watchedID uint,
 	acceptableStatus []entity.WatchedStatus,
-) (int64, error) {
-	var count int64
+) (map[int]bool, error) {
+	var seasonNumbers []int
 	err := s.db.
 		Model(&entity.WatchedSeason{}).
-		Where("user_id = ? AND watched_id = ? AND status IN ?",
+		Where("user_id = ? AND watched_id = ? AND season_number > 0 AND status IN ?",
 			userID, watchedID, acceptableStatus).
-		Count(&count).
+		Pluck("season_number", &seasonNumbers).
 		Error
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return count, nil
+	completed := make(map[int]bool, len(seasonNumbers))
+	for _, n := range seasonNumbers {
+		completed[n] = true
+	}
+	return completed, nil
 }
 
-// Checks if all the Seasons for the given show are completed.
+// Checks if all aired regular Seasons for the given show are completed.
 func (s *Service) allSeasonsCompletedForShow(
 	userID uint,
 	watchedID uint,
 	tmdbID int,
 ) (bool, error) {
-	// Get total amount of seasons for this show.
+	// Get season metadata for this show.
 	content, err := s.tmdb.ShowDetails(tmdb.ShowDetailsOptions{
 		ID: strconv.Itoa(tmdbID),
 	})
@@ -278,23 +327,24 @@ func (s *Service) allSeasonsCompletedForShow(
 		return false, err
 	}
 
-	// Get total amount of FINISHED/DROPPED watched seasons
-	completedSeasonsCount, err := s.getNumberOfWatchedSeasonsInShow(
+	// Get FINISHED/DROPPED watched regular seasons.
+	completedSeasons, err := s.getCompletedSeasonNumbersInShow(
 		userID,
 		watchedID,
 		[]entity.WatchedStatus{entity.FINISHED, entity.DROPPED},
 	)
 	if err != nil {
-		slog.Error("allSeasonsCompletedForShow: Failed to get number of completed seasons!",
+		slog.Error("allSeasonsCompletedForShow: Failed to get completed seasons!",
 			"error", err)
 		return false, err
 	}
-	slog.Debug("allSeasonsCompletedForShow: Got counts.",
-		"allSeasonsCount", content.NumberOfSeasons,
-		"completedSeasonsCount", completedSeasonsCount)
+	today := time.Now().UTC()
+	aired := airedRegularSeasonNumbers(content, today)
+	slog.Debug("allSeasonsCompletedForShow: Got aired season counts.",
+		"airedSeasons", aired,
+		"completedSeasonsCount", len(completedSeasons))
 
-	// Counts check
-	if completedSeasonsCount >= int64(content.NumberOfSeasons) {
+	if allAiredSeasonsCompleted(content, completedSeasons, today) {
 		slog.Debug("allSeasonsCompletedForShow: YES.")
 		return true, nil
 	}

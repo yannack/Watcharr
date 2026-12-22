@@ -81,10 +81,10 @@ func (s *Service) hookStatusChangedSetShowStatus(
 	var newShowStatus entity.WatchedStatus
 	var reason string
 
-	// If newSeasonStatus is WATCHING or FINISHED & the show is PLANNED, then
+	// If newSeasonStatus is WATCHING or FINISHED & the show is PLANNED or HOLD, then
 	// show status should be set to WATCHING (unless checks below change that).
 	if (newSeasonStatus == entity.WATCHING || newSeasonStatus == entity.FINISHED) &&
-		(showWatchedStatus == "" || showWatchedStatus == entity.PLANNED) {
+		(showWatchedStatus == "" || showWatchedStatus == entity.PLANNED || showWatchedStatus == entity.HOLD) {
 		newShowStatus = entity.WATCHING
 		reason = fmt.Sprintf(
 			"Season %d was set to %s.",
@@ -93,8 +93,8 @@ func (s *Service) hookStatusChangedSetShowStatus(
 		)
 	}
 
-	// If all seasons are finished, the show status needs to be set to:
-	// - PLANNED (if show is continuing)
+	// If all aired seasons are finished, the show status needs to be set to:
+	// - HOLD (if show is continuing)
 	// - FINISHED (if show is ended/cancelled)
 	if newSeasonStatus == entity.FINISHED {
 		// NOTE: We only need to do this check if newSeasonStatus is FINISHED, since
@@ -116,21 +116,13 @@ func (s *Service) hookStatusChangedSetShowStatus(
 				return "", entity.Activity{}, err
 			}
 
-			if content.Status == tmdb.ShowStatusCanceled ||
-				content.Status == tmdb.ShowStatusEnded {
-
-				newShowStatus = entity.FINISHED
-				reason = "All seasons were completed and the show is not continuing."
-			} else {
-				newShowStatus = entity.PLANNED
-				reason = "All seasons were completed and the show is continuing."
-			}
+			newShowStatus, reason = showStatusForCompletedSeasons(content.Status)
 		}
 	}
 
 	// Finally save the newShowStatus
 
-	if newShowStatus == "" || reason == "" {
+	if newShowStatus == "" || reason == "" || newShowStatus == showWatchedStatus {
 		slog.Info("hookStatusChangedSetShowStatus: No new status or reason set. Not saving.")
 		return "", entity.Activity{}, nil
 	}
