@@ -48,6 +48,13 @@ type WatchedGetPageRequest struct {
 	FilterThoughts *bool `form:"thoughts"`
 	// Has a rating.
 	FilterRated *bool `form:"rated"`
+	// Multi-tag filtering (AND for include, NOT ANY for exclude).
+	FilterIncludeTags []uint `form:"includeTags" collection_format:"csv"`
+	FilterExcludeTags []uint `form:"excludeTags" collection_format:"csv"`
+	// Max age rating derived from <N>+ tags (nil = disabled).
+	FilterMaxAge *int `form:"maxAge"`
+	// When FilterMaxAge is set, whether items without any <N>+ tag are included (defaults to true).
+	FilterIncludeUnratedAge *bool `form:"includeUnratedAge"`
 	// Is in this tag id.
 	Tag uint `form:"tag"`
 }

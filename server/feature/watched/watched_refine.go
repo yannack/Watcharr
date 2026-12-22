@@ -4,6 +4,7 @@ package watched
 
 import (
 	"log/slog"
+	"strconv"
 	"strings"
 
 	"github.com/sbondCo/Watcharr/database/entity"
@@ -198,11 +199,133 @@ func watchedRefineFilterTag(tagID uint) func(db *gorm.DB) *gorm.DB {
 	}
 }
 
+// Parses an age rating tag of the strict form "<N>+" (e.g. "13+").
+func parseAgeTag(name string) (int, bool) {
+	if len(name) < 2 || name[len(name)-1] != '+' {
+		return 0, false
+	}
+	digits := name[:len(name)-1]
+	for i := 0; i < len(digits); i++ {
+		if digits[i] < '0' || digits[i] > '9' {
+			return 0, false
+		}
+	}
+	v, err := strconv.Atoi(digits)
+	if err != nil {
+		return 0, false
+	}
+	return v, true
+}
+
+// Applies multi-tag include filter (AND: item must have every included tag).
+func refineFilterIncludeTags(db *gorm.DB, tagIDs []uint) {
+	if len(tagIDs) == 0 {
+		return
+	}
+	seen := make(map[uint]struct{}, len(tagIDs))
+	for _, id := range tagIDs {
+		if id == 0 {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		db.Where(`EXISTS (
+			SELECT 1 FROM watched_tags wt
+			INNER JOIN tags t ON t.id = wt.tag_id
+			WHERE wt.watched_id = watcheds.id
+				AND wt.tag_id = ?
+				AND t.user_id = watcheds.user_id
+				AND t.deleted_at IS NULL
+		)`, id)
+	}
+}
+
+// Applies multi-tag exclude filter (NOT ANY: item must have none of these tags).
+func refineFilterExcludeTags(db *gorm.DB, tagIDs []uint) {
+	if len(tagIDs) == 0 {
+		return
+	}
+	valid := make([]uint, 0, len(tagIDs))
+	seen := make(map[uint]struct{}, len(tagIDs))
+	for _, id := range tagIDs {
+		if id == 0 {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		valid = append(valid, id)
+	}
+	if len(valid) == 0 {
+		return
+	}
+	db.Where(`NOT EXISTS (
+		SELECT 1 FROM watched_tags wt
+		INNER JOIN tags t ON t.id = wt.tag_id
+		WHERE wt.watched_id = watcheds.id
+			AND wt.tag_id IN ?
+			AND t.user_id = watcheds.user_id
+			AND t.deleted_at IS NULL
+	)`, valid)
+}
+
+// Applies max age filter derived from <N>+ tags belonging to userId.
+// When includeUnrated is nil or true, hides items tagged strictly > maxAge.
+// When includeUnrated is false (strict), also requires at least one <N>+ tag <= maxAge.
+func refineFilterMaxAge(db *gorm.DB, userId uint, maxAge *int, includeUnrated *bool) {
+	if maxAge == nil {
+		return
+	}
+	var userTags []entity.Tag
+	if err := db.Session(&gorm.Session{NewDB: true}).
+		Model(&entity.Tag{}).
+		Select("id", "name").
+		Where("user_id = ?", userId).
+		Find(&userTags).Error; err != nil {
+		slog.Error("refineFilterMaxAge: Failed to fetch user tags.", "userId", userId, "error", err)
+		return
+	}
+	var aboveIDs []uint
+	var allowedIDs []uint
+	for _, tag := range userTags {
+		age, ok := parseAgeTag(tag.Name)
+		if !ok {
+			continue
+		}
+		if age > *maxAge {
+			aboveIDs = append(aboveIDs, tag.ID)
+		} else {
+			allowedIDs = append(allowedIDs, tag.ID)
+		}
+	}
+	if len(aboveIDs) > 0 {
+		db.Where(`NOT EXISTS (
+			SELECT 1 FROM watched_tags wt
+			WHERE wt.watched_id = watcheds.id AND wt.tag_id IN ?
+		)`, aboveIDs)
+	}
+	strict := includeUnrated != nil && !*includeUnrated
+	if strict {
+		if len(allowedIDs) == 0 {
+			db.Where("1 = 0")
+			return
+		}
+		db.Where(`EXISTS (
+			SELECT 1 FROM watched_tags wt
+			WHERE wt.watched_id = watcheds.id AND wt.tag_id IN ?
+		)`, allowedIDs)
+	}
+}
+
 // list data.
 // gorm scope for applying filters to watched
 func watchedRefineFilter(
 	wr domain.WatchedGetPageRequest,
 	userSettings *entity.UserSettings,
+	userId uint,
 ) func(db *gorm.DB) *gorm.DB {
 	return func(db *gorm.DB) *gorm.DB {
 		// Apply filters
@@ -210,6 +333,9 @@ func watchedRefineFilter(
 		refineFilterStatus(db, wr.FilterStatus, userSettings)
 		refineFilterThoughts(db, wr.FilterThoughts)
 		refineFilterRated(db, wr.FilterRated)
+		refineFilterIncludeTags(db, wr.FilterIncludeTags)
+		refineFilterExcludeTags(db, wr.FilterExcludeTags)
+		refineFilterMaxAge(db, userId, wr.FilterMaxAge, wr.FilterIncludeUnratedAge)
 		return db
 	}
 }

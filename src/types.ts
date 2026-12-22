@@ -670,6 +670,8 @@ export interface ImportedList {
 	tags?: TagAddRequest[];
 }
 
+export type AgeFilterMode = "off" | "include_unrated" | "strict";
+
 export interface Filters {
 	type: string[];
 	status: string[];
@@ -677,6 +679,10 @@ export interface Filters {
 		thoughts?: boolean;
 		rated?: boolean;
 	};
+	includeTags: number[];
+	excludeTags: number[];
+	ageMode: AgeFilterMode;
+	maxAge: number;
 }
 
 export enum Sorts {

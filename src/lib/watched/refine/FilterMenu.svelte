@@ -3,14 +3,31 @@
 	import Icon from "@/lib/Icon.svelte";
 	import Menu, { type MenuConfig } from "@/lib/Menu.svelte";
 	import SwitchTri from "@/lib/SwitchTri.svelte";
+	import {
+		AGE_FILTER_DEFAULT,
+		AGE_FILTER_MAX,
+		AGE_FILTER_MIN,
+		isAgeTag,
+		toggleTagTriState,
+	} from "@/lib/util/tagFilter";
 	import { store, clearActiveFilters } from "@/store.svelte";
-	import type { Filters } from "@/types";
+	import type { AgeFilterMode } from "@/types";
 
 	interface Props extends Pick<MenuConfig, "trackEl"> {}
 
 	let { trackEl }: Props = $props();
 
-	function filterClicked(type: Exclude<keyof Filters, "meta">, f: string) {
+	let draftMaxAge = $state(AGE_FILTER_DEFAULT);
+
+	$effect(() => {
+		draftMaxAge = store.activeFilters.maxAge;
+	});
+
+	let filterableTags = $derived(
+		(store.tags ?? []).filter((t) => !isAgeTag(t.name)),
+	);
+
+	function filterClicked(type: "type" | "status", f: string) {
 		if (store.activeFilters[type]?.includes(f)) {
 			store.activeFilters[type] = store.activeFilters[type]?.filter(
 				(a) => a !== f,
@@ -21,9 +38,39 @@
 		store.activeFilters = store.activeFilters;
 		window.scrollTo({ top: 0 });
 	}
+
+	function setAgeMode(mode: AgeFilterMode) {
+		store.activeFilters.ageMode = mode;
+		store.activeFilters.maxAge = draftMaxAge;
+		store.activeFilters = store.activeFilters;
+		window.scrollTo({ top: 0 });
+	}
+
+	function tagTriValue(tagId: number): boolean | undefined {
+		if (store.activeFilters.includeTags.includes(tagId)) {
+			return true;
+		}
+		if (store.activeFilters.excludeTags.includes(tagId)) {
+			return false;
+		}
+		return undefined;
+	}
+
+	function tagSwitched(tagId: number, value: boolean | undefined) {
+		const next = toggleTagTriState(
+			store.activeFilters.includeTags,
+			store.activeFilters.excludeTags,
+			tagId,
+			value,
+		);
+		store.activeFilters.includeTags = next.includeTags;
+		store.activeFilters.excludeTags = next.excludeTags;
+		store.activeFilters = store.activeFilters;
+		window.scrollTo({ top: 0 });
+	}
 </script>
 
-<Menu width="200px" {trackEl}>
+<Menu width="235px" {trackEl}>
 	<div class="title">
 		<h4 class="norm sm-caps">type</h4>
 		{#if store.hasActiveFilters}
@@ -129,6 +176,66 @@
 			/>
 		</div>
 	</div>
+	<h4 class="norm sm-caps">age</h4>
+	<div class="age-filter">
+		<div class="age-mode">
+			<button
+				class:active={store.activeFilters.ageMode === "off"}
+				onclick={() => setAgeMode("off")}
+			>
+				Off
+			</button>
+			<button
+				class:active={store.activeFilters.ageMode === "include_unrated"}
+				onclick={() => setAgeMode("include_unrated")}
+			>
+				+ Unrated
+			</button>
+			<button
+				class:active={store.activeFilters.ageMode === "strict"}
+				onclick={() => setAgeMode("strict")}
+			>
+				Strict
+			</button>
+		</div>
+		{#if store.activeFilters.ageMode !== "off"}
+			<div class="age-slider">
+				<div class="age-slider-label">
+					<span>Max age</span>
+					<strong>{draftMaxAge}+</strong>
+				</div>
+				<input
+					type="range"
+					min={AGE_FILTER_MIN}
+					max={AGE_FILTER_MAX}
+					step={1}
+					value={draftMaxAge}
+					oninput={(e) => {
+						draftMaxAge = Number(e.currentTarget.value);
+					}}
+					onchange={() => {
+						store.activeFilters.maxAge = draftMaxAge;
+						store.activeFilters = store.activeFilters;
+						window.scrollTo({ top: 0 });
+					}}
+				/>
+			</div>
+		{/if}
+	</div>
+	{#if filterableTags.length > 0}
+		<h4 class="norm sm-caps">tags</h4>
+		<div class="meta-filter">
+			{#each filterableTags as t (t.id)}
+				<div class="tri">
+					<span title={t.name}>{t.name}</span>
+					<SwitchTri
+						value={tagTriValue(t.id)}
+						onSwitch={(v) => tagSwitched(t.id, v)}
+					/>
+				</div>
+			{/each}
+		</div>
+	{/if}
 </Menu>
 
 <style lang="scss">
@@ -195,6 +302,47 @@
 		}
 	}
 
+	.age-filter {
+		display: flex;
+		flex-flow: column;
+		gap: 8px;
+	}
+
+	.age-mode {
+		display: flex;
+		flex-flow: row;
+		gap: 3px;
+		width: 100%;
+
+		button {
+			flex: 1 1 0;
+			padding: 6px 4px;
+			font-size: 12px;
+			white-space: nowrap;
+			border-radius: 10px !important;
+		}
+	}
+
+	.age-slider {
+		display: flex;
+		flex-flow: column;
+		gap: 4px;
+
+		.age-slider-label {
+			display: flex;
+			flex-flow: row;
+			justify-content: space-between;
+			align-items: center;
+			font-size: 13px;
+		}
+
+		input[type="range"] {
+			width: 100%;
+			cursor: pointer;
+			accent-color: $text-color;
+		}
+	}
+
 	.meta-filter {
 		display: flex;
 		flex-flow: column;
@@ -210,6 +358,9 @@
 		span {
 			margin-right: auto;
 			font-size: 14px;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
 		}
 	}
 </style>

@@ -13,6 +13,12 @@ import {
 import { notify, type Notification } from "./lib/util/notify";
 import { browser } from "$app/environment";
 import { toggleTheme } from "./lib/util/theme";
+import {
+	AGE_FILTER_DEFAULT,
+	AGE_FILTER_MAX,
+	AGE_FILTER_MIN,
+	serializeTagAndAgeQueryParams,
+} from "./lib/util/tagFilter";
 
 type ActiveSort = [Sorts, string | undefined] | [];
 
@@ -54,7 +60,15 @@ interface Store {
 const _store: Store = $state({
 	notifications: [],
 	activeSort: defaultSort,
-	activeFilters: { type: [], status: [], meta: {} },
+	activeFilters: {
+		type: [],
+		status: [],
+		meta: {},
+		includeTags: [],
+		excludeTags: [],
+		ageMode: "off",
+		maxAge: AGE_FILTER_DEFAULT,
+	},
 	appTheme: "system",
 	sortAndFiltersForQueryParams: {},
 	importedList: undefined,
@@ -97,6 +111,7 @@ const updateSortAndFiltersForQueryParams = () => {
 			} else if (meta.rated === false) {
 				qp["rated"] = "0";
 			}
+			Object.assign(qp, serializeTagAndAgeQueryParams(store.activeFilters));
 		}
 		_store.sortAndFiltersForQueryParams = qp;
 	} catch (err) {
@@ -136,7 +151,10 @@ export const store = {
 			this.activeFilters &&
 			(this.activeFilters.status?.length > 0 ||
 				this.activeFilters.type?.length > 0 ||
-				Object.keys(this.activeFilters.meta).length > 0)
+				Object.values(this.activeFilters.meta).some((v) => v !== undefined) ||
+				this.activeFilters.includeTags?.length > 0 ||
+				this.activeFilters.excludeTags?.length > 0 ||
+				this.activeFilters.ageMode !== "off")
 		);
 	},
 	set activeFilters(v) {
@@ -250,7 +268,15 @@ export const clearAllStores = () => {
 };
 
 export const clearActiveFilters = () => {
-	store.activeFilters = { type: [], status: [], meta: {} };
+	store.activeFilters = {
+		type: [],
+		status: [],
+		meta: {},
+		includeTags: [],
+		excludeTags: [],
+		ageMode: "off",
+		maxAge: AGE_FILTER_DEFAULT,
+	};
 };
 
 if (browser) {
@@ -332,6 +358,32 @@ function rehydrateStoreActiveFilters() {
 			typeof restored.meta === "object"
 		) {
 			store.activeFilters.meta = restored.meta;
+		}
+		// Restore multi-tag filters
+		if ("includeTags" in restored && Array.isArray(restored.includeTags)) {
+			store.activeFilters.includeTags = restored.includeTags.filter(
+				(id): id is number => typeof id === "number",
+			);
+		}
+		if ("excludeTags" in restored && Array.isArray(restored.excludeTags)) {
+			store.activeFilters.excludeTags = restored.excludeTags.filter(
+				(id): id is number => typeof id === "number",
+			);
+		}
+		// Restore age filter
+		if (
+			"ageMode" in restored &&
+			(restored.ageMode === "off" ||
+				restored.ageMode === "include_unrated" ||
+				restored.ageMode === "strict")
+		) {
+			store.activeFilters.ageMode = restored.ageMode;
+		}
+		if ("maxAge" in restored && typeof restored.maxAge === "number") {
+			store.activeFilters.maxAge = Math.min(
+				AGE_FILTER_MAX,
+				Math.max(AGE_FILTER_MIN, Math.round(restored.maxAge)),
+			);
 		}
 	} catch (err) {
 		console.error("rehydrateStoreActiveFilters: Failed!", err);
