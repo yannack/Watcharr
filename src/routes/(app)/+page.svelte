@@ -10,6 +10,7 @@
 	import infScroll from "@/lib/util/infScroll";
 	import paginatedLoader from "@/lib/util/paginatedLoader.svelte";
 	import RefinePageTitle from "@/lib/watched/refine/RefinePageTitle.svelte";
+	import FilterPresets from "@/lib/watched/refine/FilterPresets.svelte";
 	import { clearActiveFilters, store } from "@/store.svelte";
 	import { type Media, type PaginationResponse } from "@/types";
 	import { onDestroy, untrack } from "svelte";
@@ -94,6 +95,8 @@
 	totalResults={dataLoader.state.totalResults}
 	hiddenResults={dataLoader.state.hiddenResults}
 ></RefinePageTitle>
+
+<FilterPresets />
 
 <PosterList>
 	{#if dataLoader.state.data?.length > 0}
