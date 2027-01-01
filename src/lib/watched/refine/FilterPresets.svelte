@@ -8,6 +8,8 @@
 		deletePreset,
 		isPresetActive,
 		movePreset,
+		refreshDefaultPresetDefinitions,
+		updatePresetFilters,
 		type FilterPreset,
 	} from "@/lib/util/filterPresets";
 	import { clearActiveFilters, store } from "@/store.svelte";
@@ -16,16 +18,28 @@
 	const STORAGE_KEY = "watcharrFilterPresetsV1";
 
 	let savedPresets: FilterPreset[] | null = $state(null);
+	let lastSelectedPresetId: string | null = $state(null);
 	let editMode = $state(false);
 	let saveModalOpen = $state(false);
 	let newViewName = $state("");
 
+	let currentTags = $derived(store.tags ?? []);
+	let defaultPresets = $derived(buildDefaultHouseholdPresets(currentTags));
+
 	let presets = $derived(
-		savedPresets ?? buildDefaultHouseholdPresets(store.tags ?? []),
+		savedPresets
+			? refreshDefaultPresetDefinitions(savedPresets, defaultPresets)
+			: defaultPresets,
 	);
 
-	let anyPresetMatches = $derived(
-		presets.some((p) => isPresetActive(store.activeFilters, p)),
+	let activePreset = $derived(
+		presets.find((p) => isPresetActive(store.activeFilters, p)),
+	);
+
+	let updatablePreset = $derived(
+		lastSelectedPresetId && store.hasActiveFilters && !activePreset
+			? presets.find((p) => p.id === lastSelectedPresetId)
+			: undefined,
 	);
 
 	onMount(() => {
@@ -52,6 +66,7 @@
 	}
 
 	function selectAll() {
+		lastSelectedPresetId = null;
 		clearActiveFilters();
 		window.scrollTo({ top: 0 });
 	}
@@ -61,11 +76,25 @@
 			return;
 		}
 		if (isPresetActive(store.activeFilters, p)) {
+			lastSelectedPresetId = null;
 			clearActiveFilters();
 		} else {
+			lastSelectedPresetId = p.id;
 			store.activeFilters = applyPresetToFilters(p);
 		}
 		window.scrollTo({ top: 0 });
+	}
+
+	function handleUpdateExisting() {
+		if (!updatablePreset) {
+			return;
+		}
+		const next = updatePresetFilters(
+			presets,
+			updatablePreset.id,
+			store.activeFilters,
+		);
+		persistPresets(next);
 	}
 
 	function openSaveModal() {
@@ -80,6 +109,7 @@
 		}
 		const created = createPresetFromFilters(trimmed, store.activeFilters);
 		persistPresets([...presets, created]);
+		lastSelectedPresetId = created.id;
 		saveModalOpen = false;
 	}
 
@@ -88,11 +118,15 @@
 	}
 
 	function handleDelete(id: string) {
+		if (lastSelectedPresetId === id) {
+			lastSelectedPresetId = null;
+		}
 		persistPresets(deletePreset(presets, id));
 	}
 
 	function handleResetDefaults() {
 		savedPresets = null;
+		lastSelectedPresetId = null;
 		editMode = false;
 		try {
 			localStorage.removeItem(STORAGE_KEY);
@@ -114,7 +148,7 @@
 		</button>
 
 		{#each presets as p, idx (p.id)}
-			{@const active = isPresetActive(store.activeFilters, p)}
+			{@const active = activePreset?.id === p.id}
 			{#if editMode}
 				<div class="pill edit-pill">
 					<button
@@ -157,10 +191,22 @@
 			{/if}
 		{/each}
 
-		{#if store.hasActiveFilters && !anyPresetMatches && !editMode}
+		{#if updatablePreset && !editMode}
+			<button
+				type="button"
+				class="pill save-pill"
+				title="Overwrite this tab with current filters"
+				onclick={handleUpdateExisting}
+			>
+				<Icon i="refresh" wh={14} />
+				Update "{updatablePreset.name}"
+			</button>
+		{/if}
+
+		{#if store.hasActiveFilters && !activePreset && !editMode}
 			<button type="button" class="pill save-pill" onclick={openSaveModal}>
 				<Icon i="add" wh={14} />
-				Save View
+				{updatablePreset ? "Save New" : "Save View"}
 			</button>
 		{/if}
 
@@ -253,8 +299,11 @@
 			color 150ms ease,
 			border-color 150ms ease;
 
-		&:hover {
-			border-color: $text-color;
+		@media (hover: hover) and (pointer: fine) {
+			&:not(.active):hover {
+				border-color: $text-color;
+				background-color: $accent-color;
+			}
 		}
 
 		&.active {
@@ -306,9 +355,11 @@
 				cursor: default;
 			}
 
-			&.danger:hover {
-				background-color: $error;
-				color: white;
+			@media (hover: hover) and (pointer: fine) {
+				&.danger:hover {
+					background-color: $error;
+					color: white;
+				}
 			}
 		}
 	}

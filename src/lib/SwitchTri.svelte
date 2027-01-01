@@ -15,39 +15,49 @@
 	const name = $props.id();
 </script>
 
-<div class="toggle-pill-color">
+<div
+	class="toggle-pill-color"
+	class:is-false={value === false}
+	class:is-true={value === true}
+>
 	<label class="false">
 		<input
 			type="radio"
-			value={false}
 			{name}
-			bind:group={value}
-			onchange={() => onSwitch(false)}
+			checked={value === false}
+			onchange={() => {
+				value = false;
+				onSwitch(false);
+			}}
 		/>
 	</label>
 	<label>
 		<input
 			type="radio"
-			value={undefined}
 			{name}
-			bind:group={value}
-			onchange={() => onSwitch(undefined)}
+			checked={value === undefined}
+			onchange={() => {
+				value = undefined;
+				onSwitch(undefined);
+			}}
 		/>
 	</label>
 	<label class="true">
 		<input
 			type="radio"
-			value={true}
 			{name}
-			bind:group={value}
-			onchange={() => onSwitch(true)}
+			checked={value === true}
+			onchange={() => {
+				value = true;
+				onSwitch(true);
+			}}
 		/>
 	</label>
 	<div class="ball"></div>
 </div>
 
 <style lang="scss">
-	/* Styling matches our <Checkbox \> (aka switch) component */
+	/* Styling matches our <Checkbox /> (aka switch) component */
 	.toggle-pill-color {
 		display: flex;
 		flex-flow: row;
@@ -57,7 +67,7 @@
 		position: relative;
 		user-select: none;
 
-		&:has(label.false input:checked) {
+		&.is-false {
 			background-color: $error;
 
 			.ball {
@@ -66,7 +76,7 @@
 			}
 		}
 
-		&:has(label.true input:checked) {
+		&.is-true {
 			background-color: $success;
 
 			.ball {

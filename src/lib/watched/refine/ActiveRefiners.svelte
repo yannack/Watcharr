@@ -16,44 +16,52 @@
 	}
 
 	function removeType(t: string) {
-		store.activeFilters.type = store.activeFilters.type.filter((x) => x !== t);
-		store.activeFilters = store.activeFilters;
+		store.activeFilters = {
+			...store.activeFilters,
+			type: store.activeFilters.type.filter((x) => x !== t),
+		};
 		window.scrollTo({ top: 0 });
 	}
 
 	function removeStatus(s: string) {
-		store.activeFilters.status = store.activeFilters.status.filter(
-			(x) => x !== s,
-		);
-		store.activeFilters = store.activeFilters;
+		store.activeFilters = {
+			...store.activeFilters,
+			status: store.activeFilters.status.filter((x) => x !== s),
+		};
 		window.scrollTo({ top: 0 });
 	}
 
 	function clearMeta(key: "thoughts" | "rated") {
-		delete store.activeFilters.meta[key];
-		store.activeFilters = store.activeFilters;
+		const nextMeta = { ...store.activeFilters.meta };
+		delete nextMeta[key];
+		store.activeFilters = {
+			...store.activeFilters,
+			meta: nextMeta,
+		};
 		window.scrollTo({ top: 0 });
 	}
 
 	function clearAge() {
-		store.activeFilters.ageMode = "off";
-		store.activeFilters = store.activeFilters;
+		store.activeFilters = {
+			...store.activeFilters,
+			ageMode: "off",
+		};
 		window.scrollTo({ top: 0 });
 	}
 
 	function removeIncludeTag(id: number) {
-		store.activeFilters.includeTags = store.activeFilters.includeTags.filter(
-			(x) => x !== id,
-		);
-		store.activeFilters = store.activeFilters;
+		store.activeFilters = {
+			...store.activeFilters,
+			includeTags: store.activeFilters.includeTags.filter((x) => x !== id),
+		};
 		window.scrollTo({ top: 0 });
 	}
 
 	function removeExcludeTag(id: number) {
-		store.activeFilters.excludeTags = store.activeFilters.excludeTags.filter(
-			(x) => x !== id,
-		);
-		store.activeFilters = store.activeFilters;
+		store.activeFilters = {
+			...store.activeFilters,
+			excludeTags: store.activeFilters.excludeTags.filter((x) => x !== id),
+		};
 		window.scrollTo({ top: 0 });
 	}
 </script>

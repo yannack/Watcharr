@@ -65,6 +65,7 @@ export default function tooltip(node: HTMLElement, opts: ToolTipOptions) {
 	node.addEventListener("touchstart", show);
 	node.addEventListener("mouseout", hide);
 	node.addEventListener("touchend", hide);
+	node.addEventListener("touchcancel", hide);
 	node.addEventListener("click", hide);
 
 	return {
@@ -79,6 +80,7 @@ export default function tooltip(node: HTMLElement, opts: ToolTipOptions) {
 			node.removeEventListener("touchstart", show);
 			node.removeEventListener("mouseout", hide);
 			node.removeEventListener("touchend", hide);
+			node.removeEventListener("touchcancel", hide);
 			node.removeEventListener("click", hide);
 			// Running hide() here fixes scenario where we (eg) hide `node`
 			// after it is pressed, but tooltip persists and there is no way

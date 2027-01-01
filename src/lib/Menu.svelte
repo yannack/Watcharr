@@ -156,11 +156,22 @@
 						background-color 200ms ease,
 						border-radius 400ms ease-in-out;
 
-					&:hover,
-					&:focus-visible,
 					&.active {
 						background-color: $text-color;
 						color: $bg-color;
+						border-radius: 5px;
+					}
+
+					@media (hover: hover) and (pointer: fine) {
+						&:not(.active):hover {
+							background-color: $accent-color;
+							color: $text-color;
+							border-radius: 5px;
+						}
+					}
+
+					&:not(.active):focus-visible {
+						outline: 2px solid $text-color;
 						border-radius: 5px;
 					}
 				}

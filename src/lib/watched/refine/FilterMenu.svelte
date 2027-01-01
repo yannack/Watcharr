@@ -23,21 +23,23 @@
 	);
 
 	function filterClicked(type: "type" | "status", f: string) {
-		if (store.activeFilters[type]?.includes(f)) {
-			store.activeFilters[type] = store.activeFilters[type]?.filter(
-				(a) => a !== f,
-			);
-		} else {
-			store.activeFilters[type] = [...store.activeFilters[type], f];
-		}
-		store.activeFilters = store.activeFilters;
+		const current = store.activeFilters[type] ?? [];
+		const nextList = current.includes(f)
+			? current.filter((a) => a !== f)
+			: [...current, f];
+		store.activeFilters = {
+			...store.activeFilters,
+			[type]: nextList,
+		};
 		window.scrollTo({ top: 0 });
 	}
 
 	function setAgeMode(mode: AgeFilterMode) {
-		store.activeFilters.ageMode = mode;
-		store.activeFilters.maxAge = draftMaxAge;
-		store.activeFilters = store.activeFilters;
+		store.activeFilters = {
+			...store.activeFilters,
+			ageMode: mode,
+			maxAge: draftMaxAge,
+		};
 		window.scrollTo({ top: 0 });
 	}
 
@@ -58,9 +60,11 @@
 			tagId,
 			value,
 		);
-		store.activeFilters.includeTags = next.includeTags;
-		store.activeFilters.excludeTags = next.excludeTags;
-		store.activeFilters = store.activeFilters;
+		store.activeFilters = {
+			...store.activeFilters,
+			includeTags: next.includeTags,
+			excludeTags: next.excludeTags,
+		};
 		window.scrollTo({ top: 0 });
 	}
 </script>
@@ -153,9 +157,16 @@
 			<SwitchTri
 				value={store.activeFilters.meta.thoughts}
 				onSwitch={(v) => {
-					store.activeFilters.meta.thoughts = v;
-					// HACK so the setter can save change to localStorage.
-					store.activeFilters = store.activeFilters;
+					const nextMeta = { ...store.activeFilters.meta };
+					if (v === undefined) {
+						delete nextMeta.thoughts;
+					} else {
+						nextMeta.thoughts = v;
+					}
+					store.activeFilters = {
+						...store.activeFilters,
+						meta: nextMeta,
+					};
 				}}
 			/>
 		</div>
@@ -164,9 +175,16 @@
 			<SwitchTri
 				value={store.activeFilters.meta.rated}
 				onSwitch={(v) => {
-					store.activeFilters.meta.rated = v;
-					// HACK so the setter can save change to localStorage.
-					store.activeFilters = store.activeFilters;
+					const nextMeta = { ...store.activeFilters.meta };
+					if (v === undefined) {
+						delete nextMeta.rated;
+					} else {
+						nextMeta.rated = v;
+					}
+					store.activeFilters = {
+						...store.activeFilters,
+						meta: nextMeta,
+					};
 				}}
 			/>
 		</div>
@@ -209,8 +227,10 @@
 						draftMaxAge = Number(e.currentTarget.value);
 					}}
 					onchange={() => {
-						store.activeFilters.maxAge = draftMaxAge;
-						store.activeFilters = store.activeFilters;
+						store.activeFilters = {
+							...store.activeFilters,
+							maxAge: draftMaxAge,
+						};
 						window.scrollTo({ top: 0 });
 					}}
 				/>

@@ -160,17 +160,24 @@
 		}
 
 		&:not(:disabled) {
-			&:hover,
-			&:focus-visible,
 			&.active {
 				background-color: $text-color;
 				color: $bg-color;
 				fill: $bg-color;
+				border-color: $bg-color;
 				opacity: 1;
 			}
 
-			&.active {
-				border-color: $bg-color;
+			@media (hover: hover) and (pointer: fine) {
+				&:not(.active):hover {
+					background-color: $accent-color;
+					opacity: 1;
+				}
+			}
+
+			&:not(.active):focus-visible {
+				outline: 2px solid $text-color;
+				outline-offset: 2px;
 			}
 		}
 	}

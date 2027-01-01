@@ -17,6 +17,7 @@ export interface FilterPreset {
 	id: string;
 	name: string;
 	filters: PresetFilters;
+	customized?: boolean;
 }
 
 export interface PresetTagLike {
@@ -83,18 +84,30 @@ export function buildDefaultHouseholdPresets(
 			id: "default-yannick-edgar",
 			name: "Yannick + Edgar",
 			inc: ["Yannick", "Edgar"],
-			exc: ["Madeleine"],
+			exc: ["Amélie", "Madeleine"],
 		},
 		{
 			id: "default-yannick-madeleine",
 			name: "Yannick + Madeleine",
 			inc: ["Yannick", "Madeleine"],
-			exc: ["Edgar"],
+			exc: ["Amélie", "Edgar"],
 		},
 		{
 			id: "default-amelie-madeleine",
 			name: "Amélie + Madeleine",
 			inc: ["Amélie", "Madeleine"],
+			exc: ["Yannick", "Edgar"],
+		},
+		{
+			id: "default-us-edgar",
+			name: "Us + Edgar",
+			inc: ["Yannick", "Amélie", "Edgar"],
+			exc: ["Madeleine"],
+		},
+		{
+			id: "default-us-madeleine",
+			name: "Us + Madeleine",
+			inc: ["Yannick", "Amélie", "Madeleine"],
 			exc: ["Edgar"],
 		},
 	];
@@ -218,6 +231,43 @@ export function createPresetFromFilters(
 		name: cleanName,
 		filters: cloneFilters(current),
 	};
+}
+
+export function updatePresetFilters(
+	presets: FilterPreset[],
+	id: string,
+	newFilters: PresetFilters,
+): FilterPreset[] {
+	return presets.map((p) => {
+		if (p.id === id) {
+			return {
+				...p,
+				customized: true,
+				filters: cloneFilters(newFilters),
+			};
+		}
+		return p;
+	});
+}
+
+export function refreshDefaultPresetDefinitions(
+	savedPresets: FilterPreset[],
+	latestDefaults: FilterPreset[],
+): FilterPreset[] {
+	const latestById = new Map<string, FilterPreset>();
+	for (const d of latestDefaults) {
+		latestById.set(d.id, d);
+	}
+	return savedPresets.map((p) => {
+		const latest = latestById.get(p.id);
+		if (!p.customized && latest) {
+			return {
+				...p,
+				filters: cloneFilters(latest.filters),
+			};
+		}
+		return p;
+	});
 }
 
 export function movePreset(
